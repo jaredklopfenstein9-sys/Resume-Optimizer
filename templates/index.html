@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Resume Optimizer</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #f5f7fa;
+      color: #1a1a2e;
+      min-height: 100vh;
+    }
+
+    header {
+      background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+      color: white;
+      padding: 2.5rem 2rem;
+      text-align: center;
+    }
+
+    header h1 {
+      font-size: 2.2rem;
+      font-weight: 700;
+      letter-spacing: -0.5px;
+    }
+
+    header p {
+      margin-top: 0.5rem;
+      font-size: 1rem;
+      color: #a0aec0;
+    }
+
+    main {
+      max-width: 1200px;
+      margin: 2.5rem auto;
+      padding: 0 1.5rem;
+    }
+
+    .input-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1.5rem;
+    }
+
+    @media (max-width: 768px) {
+      .input-grid { grid-template-columns: 1fr; }
+    }
+
+    .input-card {
+      background: white;
+      border-radius: 12px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+      padding: 1.5rem;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .input-card label {
+      font-size: 0.8rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #718096;
+      margin-bottom: 0.75rem;
+    }
+
+    textarea {
+      flex: 1;
+      width: 100%;
+      min-height: 320px;
+      resize: vertical;
+      border: 1.5px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 1rem;
+      font-size: 0.9rem;
+      line-height: 1.6;
+      font-family: inherit;
+      color: #2d3748;
+      transition: border-color 0.2s;
+      outline: none;
+    }
+
+    textarea:focus {
+      border-color: #667eea;
+      box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.12);
+    }
+
+    textarea::placeholder { color: #b0bec5; }
+
+    .actions {
+      margin-top: 1.5rem;
+      text-align: center;
+    }
+
+    button#analyze-btn {
+      background: linear-gradient(135deg, #667eea, #764ba2);
+      color: white;
+      border: none;
+      border-radius: 8px;
+      padding: 0.9rem 2.5rem;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.2s, transform 0.1s;
+    }
+
+    button#analyze-btn:hover { opacity: 0.9; }
+    button#analyze-btn:active { transform: scale(0.98); }
+    button#analyze-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+
+    /* Loading */
+    #loading {
+      display: none;
+      margin-top: 2rem;
+      text-align: center;
+    }
+
+    .spinner {
+      width: 40px;
+      height: 40px;
+      border: 3px solid #e2e8f0;
+      border-top-color: #667eea;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+      margin: 0 auto 1rem;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    #loading p {
+      color: #718096;
+      font-size: 0.95rem;
+    }
+
+    /* Results */
+    #results {
+      display: none;
+      margin-top: 2rem;
+      background: white;
+      border-radius: 12px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+      overflow: hidden;
+    }
+
+    .results-header {
+      background: linear-gradient(135deg, #667eea, #764ba2);
+      color: white;
+      padding: 1rem 1.5rem;
+      font-weight: 600;
+      font-size: 1rem;
+    }
+
+    .tabs {
+      display: flex;
+      border-bottom: 1.5px solid #e2e8f0;
+      background: #f8f9fc;
+    }
+
+    .tab-btn {
+      padding: 0.85rem 1.5rem;
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: #718096;
+      background: none;
+      border: none;
+      border-bottom: 2.5px solid transparent;
+      cursor: pointer;
+      transition: color 0.2s, border-color 0.2s;
+      margin-bottom: -1.5px;
+    }
+
+    .tab-btn:hover { color: #667eea; }
+
+    .tab-btn.active {
+      color: #667eea;
+      border-bottom-color: #667eea;
+    }
+
+    .tab-panel {
+      display: none;
+      padding: 1.5rem;
+      font-size: 0.95rem;
+      line-height: 1.75;
+      color: #2d3748;
+      word-break: break-word;
+    }
+
+    .tab-panel.active { display: block; }
+
+    #tab-analysis { white-space: pre-wrap; }
+
+    #rewritten-content {
+      background: #fff;
+      border: 1px solid #e2e8f0;
+      border-radius: 6px;
+      overflow: hidden;
+      max-width: 800px;
+      width: 100%;
+    }
+
+    .rewritten-toolbar {
+      display: flex;
+      justify-content: flex-end;
+      margin-bottom: 1rem;
+    }
+
+    #copy-btn {
+      background: linear-gradient(135deg, #667eea, #764ba2);
+      color: white;
+      border: none;
+      border-radius: 6px;
+      padding: 0.5rem 1.2rem;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.2s;
+    }
+
+    #copy-btn:hover { opacity: 0.88; }
+    #copy-btn.copied { background: #38a169; }
+
+    .rewritten-toolbar { gap: 0.6rem; }
+
+    #download-pdf-btn {
+      background: linear-gradient(135deg, #667eea, #764ba2);
+      color: white;
+      border: none;
+      border-radius: 6px;
+      padding: 0.5rem 1.2rem;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.2s;
+    }
+
+    #download-pdf-btn:hover { opacity: 0.88; }
+
+    /* Error */
+    #error {
+      display: none;
+      margin-top: 2rem;
+      background: #fff5f5;
+      border: 1.5px solid #feb2b2;
+      border-radius: 12px;
+      padding: 1rem 1.5rem;
+      color: #c53030;
+      font-size: 0.9rem;
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>Resume Optimizer</h1>
+    <p>Paste your resume and a job description to get tailored optimization suggestions.</p>
+  </header>
+
+  <main>
+    <div class="input-grid">
+      <div class="input-card">
+        <label for="resume">Your Resume</label>
+        <textarea id="resume" placeholder="Paste your resume text here..."></textarea>
+      </div>
+      <div class="input-card">
+        <label for="job-description">Job Description</label>
+        <textarea id="job-description" placeholder="Paste the job description here..."></textarea>
+      </div>
+    </div>
+
+    <div class="actions">
+      <button id="analyze-btn">Analyze &amp; Optimize</button>
+    </div>
+
+    <div id="loading">
+      <div class="spinner"></div>
+      <p>Analyzing your resume&hellip;</p>
+    </div>
+
+    <div id="error"></div>
+
+    <div id="results">
+      <div class="results-header">Optimization Results</div>
+      <div class="tabs">
+        <button class="tab-btn active" data-tab="analysis">Analysis</button>
+        <button class="tab-btn" data-tab="rewritten">Rewritten Resume</button>
+      </div>
+      <div id="tab-analysis" class="tab-panel active"></div>
+      <div id="tab-rewritten" class="tab-panel">
+        <div class="rewritten-toolbar">
+          <button id="download-pdf-btn">Download as PDF</button>
+          <button id="copy-btn">Copy to Clipboard</button>
+        </div>
+        <div id="rewritten-content"></div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    const btn = document.getElementById('analyze-btn');
+    const loading = document.getElementById('loading');
+    const results = document.getElementById('results');
+    const errorBox = document.getElementById('error');
+    const tabAnalysis = document.getElementById('tab-analysis');
+    const tabRewritten = document.getElementById('tab-rewritten');
+    const rewrittenContent = document.getElementById('rewritten-content');
+    const copyBtn = document.getElementById('copy-btn');
+
+    // Tab switching
+    document.querySelectorAll('.tab-btn').forEach(tabBtn => {
+      tabBtn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+        tabBtn.classList.add('active');
+        document.getElementById('tab-' + tabBtn.dataset.tab).classList.add('active');
+      });
+    });
+
+    // Download as PDF
+    document.getElementById('download-pdf-btn').addEventListener('click', () => {
+      html2pdf().set({
+        margin: 10,
+        filename: 'optimized_resume.pdf',
+        image: { type: 'jpeg', quality: 0.98 },
+        html2canvas: { scale: 2, useCORS: true, scrollX: 0, scrollY: 0 },
+        jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
+        pagebreak: { mode: 'css', avoid: '.resume-entry' }
+      }).from(rewrittenContent).save();
+    });
+
+    // Copy to clipboard
+    copyBtn.addEventListener('click', () => {
+      const text = rewrittenContent.innerText;
+      navigator.clipboard.writeText(text).then(() => {
+        copyBtn.textContent = 'Copied!';
+        copyBtn.classList.add('copied');
+        setTimeout(() => {
+          copyBtn.textContent = 'Copy to Clipboard';
+          copyBtn.classList.remove('copied');
+        }, 2000);
+      });
+    });
+
+    btn.addEventListener('click', async () => {
+      const resume = document.getElementById('resume').value.trim();
+      const jobDescription = document.getElementById('job-description').value.trim();
+
+      if (!resume || !jobDescription) {
+        showError('Please fill in both the resume and job description before analyzing.');
+        return;
+      }
+
+      setLoading(true);
+      hideError();
+      hideResults();
+
+      try {
+        const response = await fetch('/optimize', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ resume, job_description: jobDescription }),
+        });
+
+        if (!response.ok) {
+          const text = await response.text();
+          throw new Error(text || `Server error: ${response.status}`);
+        }
+
+        const data = await response.json();
+        showResults(data);
+      } catch (err) {
+        showError(err.message || 'An unexpected error occurred. Please try again.');
+      } finally {
+        setLoading(false);
+      }
+    });
+
+    function setLoading(on) {
+      btn.disabled = on;
+      loading.style.display = on ? 'block' : 'none';
+    }
+
+    function showResults(data) {
+      tabAnalysis.textContent = data.analysis || '';
+      rewrittenContent.innerHTML = data.resume_html || '';
+
+      // Reset to Analysis tab
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+      document.querySelector('.tab-btn[data-tab="analysis"]').classList.add('active');
+      tabAnalysis.classList.add('active');
+
+      results.style.display = 'block';
+    }
+
+    function hideResults() {
+      results.style.display = 'none';
+      tabAnalysis.textContent = '';
+      rewrittenContent.innerHTML = '';
+    }
+
+    function showError(msg) {
+      errorBox.textContent = msg;
+      errorBox.style.display = 'block';
+    }
+
+    function hideError() {
+      errorBox.style.display = 'none';
+      errorBox.textContent = '';
+    }
+  </script>
+
+</body>
+</html>
